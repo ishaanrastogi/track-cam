@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="./app.css">
 <link rel="modulepreload" href="./app.js">
 <link rel="modulepreload" href="./camera.js">
+<link rel="modulepreload" href="./checks.js">
 <link rel="modulepreload" href="./gps.js">
 <link rel="modulepreload" href="./imu.js">
 <link rel="modulepreload" href="./overlay.js">
@@ -27,7 +28,7 @@
     <img src="./logo.svg" alt="" width="72" height="72">
     <h1>Track Cam</h1>
     <p>Mount the phone sideways on the windshield, with the back camera facing the road.</p>
-    <button id="open" class="main">Open cameras</button>
+    <button id="start" class="main">Start Track Cam</button>
     <button id="install" hidden>Install app</button>
     <p id="homeNote" role="alert"></p>
     <p id="appleInstall" hidden>To install on iPhone, tap Share, then Add to Home Screen.</p>
@@ -42,7 +43,6 @@
   <video id="rear" muted playsinline autoplay aria-hidden="true"></video>
   <video id="front" muted playsinline autoplay aria-hidden="true"></video>
   <canvas id="view" width="1280" height="720" aria-label="What is being recorded"></canvas>
-  <div id="splash"><img src="./logo.svg" alt="" width="84" height="84"><span>Opening cameras</span></div>
   <div id="turn">Turn the phone sideways</div>
   <div id="side">
     <div id="status" role="status"></div>
@@ -51,8 +51,18 @@
       <button id="record" aria-label="Start recording"><span></span></button>
     </div>
   </div>
+  <div id="checks" role="dialog" aria-labelledby="checksTitle" hidden>
+    <h2 id="checksTitle">Checking your phone</h2>
+    <ul id="checkList"></ul>
+    <div class="buttons">
+      <button id="checkGo" class="main">Continue</button>
+      <button id="checkAgain" hidden>Check again</button>
+      <button id="checkBack">Back</button>
+    </div>
+  </div>
   <div id="menu" hidden>
     <small id="rate"></small>
+    <button id="runChecks">Run checks</button>
     <button id="recalibrate">Recalibrate G-meter</button>
     <button id="resetTrip">Reset trip km</button>
     <button id="closeCams">Close cameras</button>

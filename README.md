@@ -7,6 +7,7 @@ Change `VERSION` in `sw.js` with every release, or phones that have opened the a
 | File | What it does |
 | --- | --- |
 | `app.js` | Screens, buttons, status, saving |
+| `checks.js` | The checks shown after Start Track Cam |
 | `camera.js` | Opens both cameras, notices frozen pictures, reopens lost cameras |
 | `overlay.js` | Everything drawn on the video |
 | `imu.js` | Motion sensors to forward and sideways g, and learning which way is forward |

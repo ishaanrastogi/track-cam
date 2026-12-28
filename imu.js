@@ -13,6 +13,7 @@ const SIGN = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigat
 const ENOUGH = 25;
 
 let up = null, smooth = [0, 0, 0], last = 0, seen = 0, latest = null;
+let count = 0, countAt = 0, perSecond = 0;
 let sum = [0, 0, 0], samples = 0, since = [0, 0, 0], sinceN = 0;
 const saved = settings.get("forward", null);
 if (saved) { sum = saved.sum; samples = saved.samples; }
@@ -21,6 +22,7 @@ function onMotion(e) {
   const r = e.accelerationIncludingGravity, l = e.acceleration;
   if (!r || r.x == null) return;
   const t = performance.now(), dt = last ? Math.min(0.2, (t - last) / 1000) : 1 / 60; last = t;
+  count++; if (t - countAt >= 1000) { perSecond = countAt ? count * 1000 / (t - countAt) : 0; count = 0; countAt = t; }
   const raw = mul([r.x, r.y, r.z], SIGN), own = l && l.x != null ? mul([l.x, l.y, l.z], SIGN) : null;
   // At rest the sensor reads 1 g pointing up, because the mount pushes the phone up against gravity
   if (own) { const now = sub(raw, own); up = up ? add(up, mul(sub(now, up), 1 - Math.exp(-dt / 0.4))) : now; }
@@ -40,6 +42,8 @@ function onMotion(e) {
 
 // null when the phone has given no reading in the last second
 export const reading = () => latest && performance.now() - seen < 1000 ? latest : null;
+// For the check: how often the sensor reports, and the gravity it measures (9.8 when it works properly)
+export const health = () => reading() ? { perSecond, gravity: len(up) } : null;
 export const learned = () => samples >= ENOUGH;
 
 // Called on every GPS fix with the speed change GPS measured since the one before (m/s²)

@@ -47,4 +47,4 @@ export function start() {
   state.error = null;
   watch = navigator.geolocation.watchPosition(onPosition, e => { state.error = e.code === 1 ? "denied" : "no signal"; }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
 }
-export function stop() { if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; fix = prev = anchor = null; }
+export function stop() { if (watch != null) navigator.geolocation.clearWatch(watch); watch = null; fix = prev = anchor = null; state.error = null; }

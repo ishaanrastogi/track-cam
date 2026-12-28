@@ -5,6 +5,7 @@ function db() {
     const r = indexedDB.open("track-cam", 1);
     r.onupgradeneeded = () => { r.result.createObjectStore("recordings", { keyPath: "id" }); r.result.createObjectStore("chunks"); r.result.createObjectStore("rows"); };
     r.onsuccess = () => ok(r.result); r.onerror = () => { opening = null; no(r.error); };
+    setTimeout(() => { if (r.readyState !== "done") { opening = null; no(new Error("The phone's storage did not answer")); } }, 10000);
   });
 }
 async function run(stores, mode, fn) {

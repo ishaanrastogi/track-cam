@@ -37,7 +37,8 @@ export async function start(canvas, mic, onFail) {
   rec.ondataavailable = e => { if (e.data && e.data.size) { info.bytes += e.data.size; write(store.addChunk(info.id, r.chunk++, e.data)); } };
   rec.onerror = () => onFail("The phone stopped the recording");
   rec.addEventListener("stop", () => { if (now === r) onFail("The phone stopped the recording"); });
-  await new Promise((ok, no) => { rec.addEventListener("start", ok, { once: true }); rec.addEventListener("error", no, { once: true }); rec.start(1000); });
+  try { await new Promise((ok, no) => { rec.addEventListener("start", ok, { once: true }); rec.addEventListener("error", no, { once: true }); setTimeout(() => no(new Error("the phone's video recorder did not answer")), 5000); rec.start(1000); }); }
+  catch (e) { rec.ondataavailable = null; if (rec.state !== "inactive") rec.stop(); stream.getVideoTracks().forEach(t => t.stop()); if (r.unlock) r.unlock(); store.remove(info.id).catch(() => {}); throw e; }
   r.t0 = performance.now(); now = r;
 }
 
@@ -53,7 +54,7 @@ export function tick(gps, imu) {
 export async function stop() {
   const r = now; if (!r) return null;
   r.info.seconds = seconds(); now = null;
-  if (r.rec.state !== "inactive") await new Promise(ok => { r.rec.addEventListener("stop", ok, { once: true }); r.rec.stop(); });
+  if (r.rec.state !== "inactive") await new Promise(ok => { r.rec.addEventListener("stop", ok, { once: true }); setTimeout(ok, 5000); r.rec.stop(); });
   await Promise.allSettled([...r.writes]);
   r.stream.getVideoTracks().forEach(t => t.stop());
   r.info.done = true;
