@@ -23,16 +23,16 @@ export function inset(g, src, sw, sh, w = 347, h = 195) {
 }
 export function duration(s) { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600); return (h ? h + ":" : "") + pad(Math.floor(s / 60) % 60) + ":" + pad(s % 60); }
 
-// d: { now: Date, seconds, gps: { lat, lon, acc, speed } | null, imu: { forward, side } | null, trail: [[side, forward]], trip, total }
+// d: { now: Date, recording, seconds, gps: { lat, lon, acc, speed } | null, imu: { forward, side } | null, trail: [[side, forward]], trip, total }
 export function panels(g, d) {
   g.textBaseline = "alphabetic";
   const n = d.now;
   glass(g, 27, 27, 418, 104, 18);
   if (logo.complete && logo.naturalWidth) g.drawImage(logo, 41, 43, 72, 72);
   text(g, "Track Cam", 128, 62, 25, "#fff", 800);
-  g.beginPath(); g.arc(342, 54, 7, 0, 7); g.fillStyle = Math.floor(d.seconds) % 2 ? "#ff5a6e" : "rgba(255,90,110,.35)"; g.fill();
+  g.beginPath(); g.arc(342, 54, 7, 0, 7); g.fillStyle = !d.recording ? "rgba(255,255,255,.3)" : Math.floor(d.seconds) % 2 ? "rgba(255,90,110,.35)" : "#ff5a6e"; g.fill();
   text(g, duration(d.seconds), 429, 62, 23, "#fff", 700, "right");
-  text(g, `Recording · ${n.getDate()}/${n.getMonth() + 1}/${n.getFullYear()} ${pad(n.getHours())}:${pad(n.getMinutes())}:${pad(n.getSeconds())}`, 128, 88, 16, "rgba(255,255,255,.85)", 500);
+  text(g, `${d.recording ? "Recording" : "Ready"} · ${n.getDate()}/${n.getMonth() + 1}/${n.getFullYear()} ${pad(n.getHours())}:${pad(n.getMinutes())}:${pad(n.getSeconds())}`, 128, 88, 16, "rgba(255,255,255,.85)", 500);
   text(g, d.gps ? `${d.gps.lat.toFixed(6)}, ${d.gps.lon.toFixed(6)}  ±${Math.round(d.gps.acc)} m` : "No GPS", 128, 113, 16, d.gps ? "rgba(255,255,255,.85)" : "#ff9aa6", 500);
 
   const x = 27, h = 125, y = H - h - 27, cy = y + h / 2, cx = x + 230, R = 51;

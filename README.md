@@ -1,8 +1,23 @@
 # Track Cam
 
-Phone web app that records the road and cabin cameras into one video, with GPS coordinates and a live G-force meter.
-Plain JavaScript modules, no build step, no server, no API keys.
+Phone web app that records the road and cabin cameras into one 1280x720 video, with GPS coordinates and a live G-force meter.
+Plain JavaScript modules, no build step, no server, no API keys. Pushing to `main` publishes to https://track-cam.pages.dev.
 
-- `test/` checks what a phone's browser can do: both cameras at once, and recording while NOVA HyperDrive is in use.
+| File | What it does |
+| --- | --- |
+| `app.js` | Screens, buttons, status, saving |
+| `camera.js` | Opens both cameras, notices frozen pictures, reopens lost cameras |
+| `overlay.js` | Everything drawn on the video |
+| `imu.js` | Motion sensors to forward and sideways g, and learning which way is forward |
+| `gps.js` | Position, speed, distance |
+| `recorder.js` | Video and CSV recording, recovery |
+| `store.js` | On-device storage (IndexedDB), written every second |
+| `test/` | Checks what a phone's browser can do |
+
+## CSV
+
+One row per second: `time, video_seconds, latitude, longitude, accuracy_m, speed_kmh, heading_deg, forward_g, sideways_g`.
+Forward is positive when speeding up and negative when braking. Sideways is positive when turning right.
+A cell is empty when there was no reading. A position older than 3 seconds counts as no reading.
 
 Cameras, motion and GPS need HTTPS (or `localhost`).

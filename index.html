@@ -1,8 +1,53 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f16">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="Records the road, the cabin, GPS and G-forces in one video.">
 <title>Track Cam</title>
-<meta http-equiv="refresh" content="0;url=./test/">
-<p><a href="./test/">Open the Track Cam phone test</a></p>
+<link rel="icon" href="./logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon-512.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="./app.css">
+</head>
+<body>
+<section id="home">
+  <div class="intro">
+    <img src="./logo.svg" alt="" width="72" height="72">
+    <h1>Track Cam</h1>
+    <p>Mount the phone sideways on the windshield, with the back camera facing the road.</p>
+    <button id="open" class="main">Open cameras</button>
+    <button id="install" hidden>Install app</button>
+    <p id="homeNote" role="alert"></p>
+    <p id="appleInstall" hidden>To install on iPhone, tap Share, then Add to Home Screen.</p>
+  </div>
+  <div class="saved">
+    <h2>Recordings on this phone</h2>
+    <div id="list"></div>
+  </div>
+</section>
+
+<section id="live" hidden>
+  <video id="rear" muted playsinline autoplay aria-hidden="true"></video>
+  <video id="front" muted playsinline autoplay aria-hidden="true"></video>
+  <canvas id="view" width="1280" height="720" aria-label="What is being recorded"></canvas>
+  <div id="turn">Turn the phone sideways</div>
+  <div id="side">
+    <div id="status" role="status"></div>
+    <div class="controls">
+      <button id="menuButton" aria-expanded="false" aria-controls="menu">Menu</button>
+      <button id="record" aria-label="Start recording"><span></span></button>
+    </div>
+  </div>
+  <div id="menu" hidden>
+    <button id="recalibrate">Recalibrate G-meter</button>
+    <button id="resetTrip">Reset trip km</button>
+    <button id="closeCams">Close cameras</button>
+  </div>
+</section>
+<script type="module" src="./app.js"></script>
+</body>
 </html>
