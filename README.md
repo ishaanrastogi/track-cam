@@ -2,6 +2,7 @@
 
 Phone web app that records the road and cabin cameras into one 1280x720 video, with GPS coordinates and a live G-force meter.
 Plain JavaScript modules, no build step, no server, no API keys. Pushing to `main` publishes to https://track-cam.pages.dev.
+Change `VERSION` in `sw.js` with every release, or phones that have opened the app keep the old files.
 
 | File | What it does |
 | --- | --- |

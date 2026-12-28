@@ -13,7 +13,12 @@ let mic = null, micProblem = null, motion = "", drawing = null, checking = null,
 camera.attach("rear", $("rear")); camera.attach("front", $("front"));
 
 // ── The picture: this canvas is both what you see and what is recorded ──
+// A new road picture draws at once, so motion stays even. The timer covers phones without that signal and a stopped camera.
+let drawnAt = 0, drawn = 0, countedAt = 0, openedIn = 0;
+const roadFrame = () => { if (!$("live").hidden) draw(); $("rear").requestVideoFrameCallback(roadFrame); };
+if ("requestVideoFrameCallback" in HTMLVideoElement.prototype) $("rear").requestVideoFrameCallback(roadFrame);
 function draw() {
+  drawnAt = performance.now(); drawn++;
   const road = camera.live("rear") && $("rear"), front = camera.live("front") && $("front");
   g.fillStyle = "#05080d"; g.fillRect(0, 0, overlay.W, overlay.H);
   if (road) overlay.cover(g, road, road.videoWidth, road.videoHeight, 0, 0, overlay.W, overlay.H);
@@ -24,11 +29,14 @@ function draw() {
   if (m) { trail.push([m.side, m.forward]); if (trail.length > 24) trail.shift(); } else trail.length = 0;
   overlay.panels(g, { now: new Date(), recording: recorder.active(), seconds: recorder.seconds(), gps: p, imu: m, trail, trip: gps.odo.trip, total: gps.odo.total });
   recorder.tick(p, m);
+  if ((road || front) && !openedIn) { openedIn = performance.now() - opened; $("splash").classList.add("gone"); }
 }
 
 // ── Status: only what is wrong, plus short confirmations ──
 function say(text, ms = 5000) { notice = text; noticeUntil = performance.now() + ms; status(); }
 function status() {
+  const t = performance.now();
+  if (t - countedAt > 2000) { $("rate").textContent = `${Math.round(drawn * 1000 / (t - countedAt))} pictures a second, opened in ${(openedIn / 1000).toFixed(1)} s`; drawn = 0; countedAt = t; }
   const lines = [];
   for (const w of ["rear", "front"]) { const c = camera.cams[w]; if (c.problem) lines.push(`${camera.NAME[w]} ${c.problem}`); }
   if (micProblem) lines.push(micProblem);
@@ -55,19 +63,18 @@ $("open").onclick = async () => {
   $("open").disabled = true;
   try { await document.documentElement.requestFullscreen({ navigationUI: "hide" }); await screen.orientation.lock("landscape"); } catch (_) {}
   $("home").hidden = true; $("live").hidden = false; $("record").disabled = true;
-  opened = performance.now(); say("Opening cameras", 60000); keepAwake();
+  $("splash").classList.remove("gone"); opened = performance.now(); openedIn = 0; keepAwake();
   motion = await asked;
-  drawing = setInterval(draw, 1000 / 30);
-  const ok = await camera.openBoth();
+  drawing = setInterval(() => { if (performance.now() - drawnAt > 45) draw(); }, 1000 / 30);
+  const [ok] = await Promise.all([camera.openBoth(), openMic()]);
   checking = setInterval(() => { camera.check(); status(); }, 500);
   $("open").disabled = false;
   if (!ok) {
     const why = ["rear", "front"].map(w => `${camera.NAME[w]} ${camera.cams[w].problem}`).join(". ");
     await closeAll(); $("homeNote").textContent = `Track Cam needs at least one camera. ${why}. Allow the camera for this site in the browser's settings, close other apps that use it, then try again.`; return;
   }
-  await openMic();
   gps.start(); if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  notice = ""; noticeUntil = 0; status(); $("record").disabled = false;
+  status(); $("record").disabled = false;
 };
 async function closeAll() {
   clearInterval(drawing); clearInterval(checking);

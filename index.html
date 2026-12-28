@@ -12,6 +12,14 @@
 <link rel="apple-touch-icon" href="./icon-512.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="stylesheet" href="./app.css">
+<link rel="modulepreload" href="./app.js">
+<link rel="modulepreload" href="./camera.js">
+<link rel="modulepreload" href="./gps.js">
+<link rel="modulepreload" href="./imu.js">
+<link rel="modulepreload" href="./overlay.js">
+<link rel="modulepreload" href="./recorder.js">
+<link rel="modulepreload" href="./settings.js">
+<link rel="modulepreload" href="./store.js">
 </head>
 <body>
 <section id="home">
@@ -34,6 +42,7 @@
   <video id="rear" muted playsinline autoplay aria-hidden="true"></video>
   <video id="front" muted playsinline autoplay aria-hidden="true"></video>
   <canvas id="view" width="1280" height="720" aria-label="What is being recorded"></canvas>
+  <div id="splash"><img src="./logo.svg" alt="" width="84" height="84"><span>Opening cameras</span></div>
   <div id="turn">Turn the phone sideways</div>
   <div id="side">
     <div id="status" role="status"></div>
@@ -43,6 +52,7 @@
     </div>
   </div>
   <div id="menu" hidden>
+    <small id="rate"></small>
     <button id="recalibrate">Recalibrate G-meter</button>
     <button id="resetTrip">Reset trip km</button>
     <button id="closeCams">Close cameras</button>

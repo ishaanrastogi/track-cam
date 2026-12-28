@@ -44,15 +44,10 @@ function release(which) { const c = cams[which]; if (c.stream) c.stream.getTrack
 function fail(which, problem) { const c = cams[which]; release(which); c.problem = problem; c.retryAt = performance.now() + 4000; }
 export function close(which) { release(which); Object.assign(cams[which], { off: true, problem: null, tries: 0 }); }
 
-// Opens what the phone allows and checks a moment later that every picture is really moving
+// Opens what the phone allows. check() notices within two seconds if opening one camera stopped the other.
 export async function openBoth() {
   cams.rear.tries = cams.front.tries = 0;
   await open("rear"); await open("front");
-  const both = cams.rear.stream && cams.front.stream;
-  if (both) for (let i = 0; i < 6; i++) { await wait(400); check(false); }     // long enough for a stopped picture to show
-  if (both && !(live("rear") && live("front"))) {                  // one camera at a time: the road matters most
-    await roadOnly();
-  }
   return !!(cams.rear.stream || cams.front.stream);
 }
 async function roadOnly() {
@@ -62,7 +57,7 @@ async function roadOnly() {
 export const live = which => { const c = cams[which]; return !!c.stream && c.video.readyState >= 2 && performance.now() - c.frameAt < FROZEN; };
 
 // Runs every half second: notices frozen pictures and brings lost cameras back
-export function check(act = true) {
+export function check() {
   for (const which of ["rear", "front"]) {
     const c = cams[which], v = c.video, now = performance.now();
     if (c.off) continue;
@@ -74,14 +69,14 @@ export function check(act = true) {
         if (c.seen && now - c.seenAt < 1500 && px.some((b, i) => b !== c.seen[i])) c.frameAt = now;
         c.seen = px; c.seenAt = now;
       }
-      if (now - c.frameAt >= FROZEN && act) {
+      if (now - c.frameAt >= FROZEN) {
         const other = cams[which === "rear" ? "front" : "rear"];
         const taken = other.stream && other.openedAt > c.openedAt && c.frameAt - other.openedAt < 1000 && now - other.openedAt < 6000;
         fail(which, "stopped");
         if (taken) { roadOnly(); return; }                         // opening the other camera stopped this one
       }
       else if (now - c.frameAt < 500) c.tries = 0;
-    } else if (act && !c.busy && c.tries < TRIES && now > c.retryAt) { c.tries++; open(which, 12000); }
+    } else if (!c.busy && c.tries < TRIES && now > c.retryAt) { c.tries++; open(which, 12000); }
   }
 }
 export function retryNow() { for (const c of Object.values(cams)) if (!c.off && !c.stream && c.problem !== "blocked") { c.tries = 0; c.retryAt = 0; } }
