@@ -15,7 +15,8 @@ export function cover(g, src, sw, sh, x, y, w, h) {
   const k = Math.max(w / sw, h / sh), cw = w / k, ch = h / k;
   g.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, x, y, w, h);
 }
-export function inset(g, src, sw, sh, w, h) {
+// The cabin picture is drawn small so the road ahead stays clear
+export function inset(g, src, sw, sh, w = 347, h = 195) {
   const x = W - w - 27, y = 27;
   g.save(); box(g, x, y, w, h, 18); g.clip(); cover(g, src, sw, sh, x, y, w, h); g.restore();
   box(g, x, y, w, h, 18); g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 3; g.stroke();
