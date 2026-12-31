@@ -44,7 +44,7 @@ function draw() {
 function say(text, ms = 5000) { notice = text; noticeUntil = performance.now() + ms; status(); }
 function status() {
   const t = performance.now();
-  if (t - countedAt > 2000) { $("rate").textContent = `${Math.round(drawn * 1000 / (t - countedAt))} pictures a second, opened in ${(openedIn / 1000).toFixed(1)} s, camera delay ${Math.round(camera.cams.rear.delay ?? camera.cams.front.delay ?? 0)} ms`; drawn = 0; countedAt = t; }
+  if (t - countedAt > 2000) { $("rate").textContent = `${Math.round(drawn * 1000 / (t - countedAt))} pictures a second, opened in ${(openedIn / 1000).toFixed(1)} s, camera delay ${Math.round(camera.cams.rear.delay ?? camera.cams.front.delay ?? 0)} ms (already corrected)`; drawn = 0; countedAt = t; }
   const lines = [], plain = [];
   for (const w of ["rear", "front"]) { const c = camera.cams[w]; if (c.problem) (c.problem.startsWith("off") ? plain : lines).push(`${camera.NAME[w]} ${c.problem}`); }
   if (micProblem) lines.push(micProblem);
