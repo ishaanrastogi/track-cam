@@ -24,6 +24,7 @@ let shift = settings.get("timing", 0);         // the user's own fine-tuning of 
 let drawnAt = 0, drawn = 0, countedAt = 0, openedIn = 0;
 const paint = which => (g, w, h) => { const v = $(which); overlay.cover(g, v, v.videoWidth, v.videoHeight, 0, 0, w, h, which === "rear" ? camera.cams.rear.crop : 1); };
 function picture(which, meta) { if ($("live").hidden || !$(which).videoWidth) return; sync.add(which, $(which), meta, paint(which)); draw(); }
+let late = 100;                                // usual age of a picture when it is drawn (ms)
 let gaps = [];                                 // how far apart in time the road and cabin pictures drawn together were (ms)
 // Draws when a road and a cabin picture of the same moment are ready. `again` repeats the last picture, for a stopped camera.
 function draw(again) {
@@ -40,7 +41,8 @@ function draw(again) {
   const m = imu.reading((fresh ? fresh.at : drawnAt - (p1 ? p1.late : 0)) + shift), p = gps.reading();
   if (m) { trail.push([m.side, m.forward]); if (trail.length > 24) trail.shift(); } else trail.length = 0;
   overlay.panels(g, { now: new Date(), recording: recorder.active(), seconds: recorder.seconds(), gps: p, imu: m, trail, trip: gps.odo.trip, total: gps.odo.total });
-  recorder.tick(p, m);
+  if (fresh) late += (fresh.late - late) * 0.05;
+  recorder.tick(p, m, fresh ? fresh.late : null);
   if (any && !openedIn) { openedIn = performance.now() - opened; }
 }
 
@@ -177,7 +179,7 @@ $("record").onclick = async () => {
   if (recorder.active()) return stopRecording();
   if (busy || switching) return; busy = true; $("record").disabled = true; $("menu").hidden = true;
   try {
-    sync.pause(true); await recorder.start(view, mic, why => stopRecording(why));
+    sync.pause(true); await recorder.start(view, mic, why => stopRecording(why), late);
     unsaved = true; $("record").classList.add("on"); $("record").setAttribute("aria-label", "Stop recording"); $("closeCams").disabled = $("runChecks").disabled = true;
     const minutes = Math.floor(free / 40e6);                         // about 40 MB a minute
     if (free != null && minutes < 60) say(`Space for about ${minutes} minutes`, 10000);

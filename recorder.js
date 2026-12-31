@@ -20,7 +20,8 @@ let now = null;                               // the recording in progress
 export const active = () => !!now;
 export const seconds = () => now && now.t0 ? (performance.now() - now.t0) / 1000 : 0;
 
-export async function start(canvas, mic, onFail) {
+// late: how long ago (ms) the picture being recorded was taken
+export async function start(canvas, mic, onFail, late = 0) {
   const stream = canvas.captureStream(30);
   const track = mic && mic.getAudioTracks().find(t => t.readyState === "live");
   if (track) stream.addTrack(track);
@@ -28,9 +29,9 @@ export async function start(canvas, mic, onFail) {
   // A key frame every second also closes a piece of the MP4 every second, so a crash loses about a second
   const rec = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 5000000, videoKeyFrameIntervalDuration: 1000, ...(track ? { audioBitsPerSecond: 128000 } : {}) });
   const d = new Date(), kind = (rec.mimeType || type || "video/webm").split(";")[0];
-  const info = { id: d.getTime(), name: `TrackCam_${stamp(d)}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`, type: kind, done: false, saved: false, seconds: 0, bytes: 0, sound: !!track };
+  const info = { id: d.getTime(), name: `TrackCam_${stamp(d)}_${pad(d.getHours())}-${pad(d.getMinutes())}-${pad(d.getSeconds())}`, type: kind, done: false, saved: false, seconds: 0, bytes: 0, sound: !!track, late };
   await store.put(info);
-  const r = { rec, info, stream, t0: 0, chunk: 0, row: 0, nextRow: 0, writes: new Set(), unlock: null };
+  const r = { rec, info, stream, t0: 0, chunk: 0, row: 0, lateSum: 0, lateN: 0, nextRow: 0, writes: new Set(), unlock: null };
   const write = p => { r.writes.add(p); p.catch(e => { console.error(e); onFail("The phone could not store any more video"); }).finally(() => r.writes.delete(p)); };
   r.write = write;
   // Another tab can tell a recording in progress from an unfinished one by this lock
@@ -44,8 +45,9 @@ export async function start(canvas, mic, onFail) {
 }
 
 // Called for every drawn frame; writes a row when a new second begins
-export function tick(gps, imu) {
+export function tick(gps, imu, late) {
   if (!now) return;
+  if (late != null) { now.lateSum += late; now.lateN++; }
   const s = seconds(); if (s < now.nextRow) return;
   now.nextRow = Math.floor(s) + 1; now.info.seconds = s;
   const g = gps || {}, m = imu || {};
@@ -58,7 +60,7 @@ export async function stop() {
   if (r.rec.state !== "inactive") await new Promise(ok => { r.rec.addEventListener("stop", ok, { once: true }); setTimeout(ok, 5000); r.rec.stop(); });
   await Promise.allSettled([...r.writes]);
   r.stream.getVideoTracks().forEach(t => t.stop());
-  r.info.done = true;
+  r.info.done = true; if (r.lateN) r.info.late = r.lateSum / r.lateN;
   await store.put(r.info).catch(console.error);
   if (r.unlock) r.unlock();
   return r.info;
@@ -84,7 +86,7 @@ export async function files(info) {
   const ext = /mp4/.test(info.type) ? "mp4" : "webm";
   const [parts, rows] = [await store.chunks(info.id), await store.rows(info.id)];
   let video = new Blob(parts, { type: info.type });
-  if (ext === "mp4") try { video = await ordinary(video, new Date(info.id)) || video; } catch (e) { console.error(e); }      // the browser's own file still plays
+  if (ext === "mp4") try { video = await ordinary(video, new Date(info.id), Math.max(0, Math.min(400, info.late || 0))) || video; } catch (e) { console.error(e); }      // the browser's own file still plays
   return { video: new File([video], `${info.name}.${ext}`, { type: info.type }), csv: new File([HEADER + "\n" + rows.join("\n") + "\n"], info.name + ".csv", { type: "text/csv" }) };
 }
 export const markSaved = info => { info.saved = true; return store.put(info); };

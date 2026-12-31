@@ -28,8 +28,9 @@ function runs(list) { const out = []; for (const x of list) { if (out.length && 
 const table = (type, entries, version = 0) => box(type, u32(version << 24, entries.length), u32(...entries.flat()));
 const numbers = (type, list, ...before) => { const b = new Uint8Array(list.length * 4), v = view(b); list.forEach((x, i) => v.setUint32(i * 4, x)); return box(type, u32(0, ...before, list.length), b); };
 
+// soundLater: how many ms the sound must move back to meet the picture, which reaches the recorder later than the sound does.
 // Returns a Blob, or null when the file is not a fragmented MP4 (nothing to do)
-export async function ordinary(file, date = new Date()) {
+export async function ordinary(file, date = new Date(), soundLater = 0) {
   const read = async (from, n) => new Uint8Array(await file.slice(from, Math.min(file.size, from + n)).arrayBuffer());
   let ftyp = null, moov = null, tracks = null, moofAt = -1, moof = null; const data = []; let dataSize = 0;
   for (let at = 0; at + 8 <= file.size;) {
@@ -51,6 +52,7 @@ export async function ordinary(file, date = new Date()) {
 
   const scale = view(find(moov, "mvhd")).getUint8(0) === 1 ? view(find(moov, "mvhd")).getUint32(20) : view(find(moov, "mvhd")).getUint32(12);
   const created = Math.floor(date.getTime() / 1000) + 2082844800, big = dataSize > 0xfff00000;
+  for (const t of tracks) if (text(view(find(t.trak, "mdia", "hdlr")), 8) === "soun") t.start += soundLater / 1000 * t.scale;
   const begin = Math.min(...tracks.map(t => t.start / t.scale));
   for (const t of tracks) { t.length = t.durations.reduce((a, b) => a + b, 0); t.wait = Math.round((t.start / t.scale - begin) * scale); }
   const total = Math.max(...tracks.map(t => t.wait + t.length / t.scale * scale));
