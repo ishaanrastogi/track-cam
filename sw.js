@@ -1,6 +1,6 @@
 // Opens the installed app from the phone at once, even without signal.
 // Change VERSION with every release: the new files are fetched together in the background and used from the next opening.
-const VERSION = "2026-12-31.1";
+const VERSION = "2026-12-31.2";
 const CACHE = "track-cam-" + VERSION;
 const FILES = ["./", "app.css", "app.js", "camera.js", "checks.js", "gps.js", "imu.js", "lenses.js", "lock.js", "mp4.js", "overlay.js", "recorder.js", "settings.js", "store.js", "logo.svg", "icon-512.png", "manifest.webmanifest"];
 let began = 0;

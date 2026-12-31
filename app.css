@@ -43,7 +43,8 @@ a { color: var(--cyan); }
 #record span { width: 46px; height: 46px; border-radius: 50%; background: var(--red); }
 #record.on span { width: 26px; height: 26px; border-radius: 5px; }
 #lenses { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
-#lenses button { min-height: 46px; padding: 4px 12px; font-size: 14px; line-height: 1.25; } #lenses button span { display: block; font-weight: 500; font-size: 13px; color: var(--dim); }
+#lenses button { min-height: 46px; padding: 4px 12px; font-size: 14px; line-height: 1.25; } #lenses button span, #lensButton span { display: block; font-weight: 500; font-size: 13px; color: var(--dim); }
+#lensButton { min-height: 46px; padding: 4px 16px; font-size: 14px; line-height: 1.25; }
 #lenses button[aria-pressed=true] { border-color: var(--cyan); background: #0d3140; } #lenses button.missing { opacity: .5; }
 #menu small, #menu .step { grid-column: 1 / -1; }
 .step { display: flex; align-items: center; gap: 8px; justify-content: space-between; font-size: 14px; text-align: center; } .step button { min-width: 48px; padding: 0; font-size: 22px; }

@@ -101,7 +101,7 @@ async function closeAll() {
   if (mic) mic.getTracks().forEach(t => t.stop()); mic = null; micProblem = null;
   if (lock) lock.release().catch(() => {}); lock = null;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  $("menu").hidden = true; $("menuButton").setAttribute("aria-expanded", "false"); $("checks").hidden = true;
+  $("menu").hidden = true; $("menuButton").setAttribute("aria-expanded", "false"); $("checks").hidden = true; openLenses(false);
   $("live").hidden = true; $("home").hidden = false; await showList();
 }
 
@@ -129,16 +129,19 @@ $("checkAgain").onclick = () => { const asked = imu.start(); if (gps.state.error
 
 // ── Choosing the road camera ──
 let switching = false;
+function openLenses(on) { $("lenses").hidden = !on; $("lensButton").setAttribute("aria-expanded", String(on)); }
+$("lensButton").onclick = () => openLenses($("lenses").hidden);
 function showLenses() {
   const items = lenses.list(camera.oneAtATime()), now = lenses.current(camera.oneAtATime()), off = switching || recorder.active(), key = JSON.stringify([items, now.key, off]);
   if ($("lenses").dataset.key === key) return; $("lenses").dataset.key = key;
-  $("lenses").hidden = recorder.active();                            // changing lens would leave a hole in the video
+  $("lensButton").hidden = recorder.active(); if (recorder.active()) openLenses(false);      // changing lens would leave a hole in the video
+  $("lensButton").disabled = switching; $("lensButton").lastChild.textContent = switching ? "Opening" : `${now.name} · ${now.size}`;
   $("lenses").replaceChildren(...items.map(l => {
     const b = document.createElement("button"), size = document.createElement("span"); b.textContent = l.name; size.textContent = l.size; b.append(size);
     b.className = l.missing ? "missing" : ""; b.disabled = off; b.setAttribute("aria-pressed", String(l.key === now.key)); b.dataset.lens = l.key;
     b.onclick = async () => {
       if (l.missing) return say("This phone doesn't let web apps use its wide camera", 7000);
-      if (switching || recorder.active() || l.key === now.key) return; switching = true; showLenses();
+      if (switching || recorder.active() || l.key === now.key) return openLenses(false); openLenses(false); switching = true; showLenses();
       try { const ok = await camera.choose(l.key); if (!ok) say(`${l.name} (${l.size}) didn't open here, so this is 1x`, 7000); } finally { switching = false; showLenses(); }
     };
     return b;
