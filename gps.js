@@ -28,7 +28,7 @@ function onPosition(p) {
     if (dt < 10) { if (speed == null) speed = d / dt; if (heading == null && d > 4) heading = bearing(prev, now); }
     if (speed != null && prev.speed != null && dt > 0.5 && dt < 3 && now.acc <= 30) change = (speed - prev.speed) / dt;
   }
-  teach(change);
+  teach(change, now.acc <= 30 ? speed : null);
   if (now.acc <= 30) {
     if (anchor) {
       const d = metres(anchor, now), s = (now.at - anchor.at) / 1000;

@@ -11,8 +11,11 @@ Change `VERSION` in `sw.js` with every release, or phones that have opened the a
 | `camera.js` | Opens both cameras, notices frozen pictures, reopens lost cameras |
 | `overlay.js` | Everything drawn on the video |
 | `imu.js` | Motion sensors to forward and sideways g, and learning which way is forward |
+| `lenses.js` | Which road cameras the phone offers: Camera 1 (wide), 2 (1x), 3 (2x) |
 | `gps.js` | Position, speed, distance |
 | `recorder.js` | Video and CSV recording, recovery |
+| `mp4.js` | Turns the browser's fragmented MP4 into an ordinary one that galleries and editors accept |
+| `lock.js` | The PIN screen. The page and its code are public, so this keeps people out of the app, not out of the code |
 | `store.js` | On-device storage (IndexedDB), written every second |
 | `test/` | Checks what a phone's browser can do |
 

@@ -17,13 +17,26 @@
 <link rel="modulepreload" href="./checks.js">
 <link rel="modulepreload" href="./gps.js">
 <link rel="modulepreload" href="./imu.js">
+<link rel="modulepreload" href="./lenses.js">
+<link rel="modulepreload" href="./lock.js">
+<link rel="modulepreload" href="./mp4.js">
 <link rel="modulepreload" href="./overlay.js">
 <link rel="modulepreload" href="./recorder.js">
 <link rel="modulepreload" href="./settings.js">
 <link rel="modulepreload" href="./store.js">
 </head>
 <body>
-<section id="home">
+<section id="lock" hidden>
+  <form id="lockForm">
+    <img src="./logo.svg" alt="" width="72" height="72">
+    <h1>Track Cam</h1>
+    <label for="pin">Enter your PIN</label>
+    <input id="pin" type="tel" inputmode="numeric" maxlength="4" autocomplete="off" aria-describedby="lockNote">
+    <p id="lockNote" role="alert"></p>
+  </form>
+</section>
+
+<section id="home" hidden>
   <div class="intro">
     <img src="./logo.svg" alt="" width="72" height="72">
     <h1>Track Cam</h1>
@@ -37,6 +50,7 @@
     <h2>Recordings on this phone</h2>
     <div id="list"></div>
   </div>
+  <footer>Made by Henry · <a href="mailto:projectalphard1000@gmail.com">projectalphard1000@gmail.com</a></footer>
 </section>
 
 <section id="live" hidden>
@@ -46,6 +60,7 @@
   <div id="turn">Turn the phone sideways</div>
   <div id="side">
     <div id="status" role="status"></div>
+    <div id="lenses" role="group" aria-label="Road camera"></div>
     <div class="controls">
       <button id="menuButton" aria-expanded="false" aria-controls="menu">Menu</button>
       <button id="record" aria-label="Start recording"><span></span></button>
@@ -66,6 +81,8 @@
     <button id="recalibrate">Recalibrate G-meter</button>
     <button id="resetTrip">Reset trip km</button>
     <button id="closeCams">Close cameras</button>
+    <div class="step"><button id="earlier" aria-label="Show the G-meter earlier">−</button><span id="timing"></span><button id="later" aria-label="Show the G-meter later">+</button></div>
+    <small>Made by Henry<br><a href="mailto:projectalphard1000@gmail.com">projectalphard1000@gmail.com</a></small>
   </div>
 </section>
 <script type="module" src="./app.js"></script>

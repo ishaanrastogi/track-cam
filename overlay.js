@@ -10,8 +10,8 @@ function glass(g, x, y, w, h, r) { box(g, x, y, w, h, r); g.fillStyle = "rgba(8,
 function text(g, t, x, y, size, color = "#fff", weight = 700, align = "left") { g.font = `${weight} ${size}px ${FONT}`; g.fillStyle = color; g.textAlign = align; g.fillText(t, x, y); }
 
 // Fills the box with the source, cropped to fit and never stretched
-export function cover(g, src, sw, sh, x, y, w, h) {
-  const k = Math.max(w / sw, h / sh), cw = w / k, ch = h / k;
+export function cover(g, src, sw, sh, x, y, w, h, zoom = 1) {
+  const k = Math.max(w / sw, h / sh) * zoom, cw = w / k, ch = h / k;
   g.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, x, y, w, h);
 }
 // The cabin picture is drawn small so the road ahead stays clear
@@ -52,8 +52,8 @@ export function panels(g, d) {
   const x = 27, h = 125, y = H - h - 27, cy = y + h / 2, cx = x + 230, R = 51;
   const speed = d.gps && d.gps.speed != null ? String(Math.round(d.gps.speed * 3.6)) : "--", trip = d.trip.toFixed(1);
   const force = d.imu ? Math.hypot(d.imu.side, d.imu.forward).toFixed(2) + " g" : "-- g", total = (d.total < 100 ? d.total.toFixed(1) : Math.round(d.total)) + " km total";
-  // The digits of the g figure change too fast to read at 30 a second: ten times is enough
-  const now = performance.now(); if (now - forceAt >= 100 || !d.imu) { shown = force; forceAt = now; }
+  // The digits of the g figure change too fast to read at 30 a second: every other picture is enough
+  const now = performance.now(); if (now - forceAt >= 50 || !d.imu) { shown = force; forceAt = now; }
   paint(bottom, [speed, shown, trip, total].join("|"), g => {
     glass(g, 0, 0, 600, h, 20);
     text(g, speed, 80, 73, 60, "#fff", 800, "center");

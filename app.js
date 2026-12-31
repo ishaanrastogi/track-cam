@@ -2,8 +2,11 @@ import * as camera from "./camera.js";
 import * as checks from "./checks.js";
 import * as gps from "./gps.js";
 import * as imu from "./imu.js";
+import * as lenses from "./lenses.js";
+import * as pinLock from "./lock.js";
 import * as overlay from "./overlay.js";
 import * as recorder from "./recorder.js";
+import { settings } from "./settings.js";
 
 const $ = id => document.getElementById(id);
 const view = $("view"), g = view.getContext("2d", { alpha: false });
@@ -12,11 +15,12 @@ const trail = [];
 let mic = null, micProblem = null, motion = "", drawing = null, checking = null, lock = null, notice = "", noticeUntil = 0, opened = 0, unsaved = false, busy = false;
 let session = 0, checkedAt = 0, free = null, closing = null;
 
-const APPLE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const APPLE = lenses.APPLE;
 camera.attach("rear", $("rear")); camera.attach("front", $("front"));
 
 // ── The picture: this canvas is both what you see and what is recorded ──
 // A new road picture draws at once, so motion stays even. The timer covers phones without that signal and a stopped camera.
+let shift = settings.get("timing", 0);         // the user's own fine-tuning of the meter, in ms
 let drawnAt = 0, drawn = 0, countedAt = 0, openedIn = 0;
 const roadFrame = () => { if (!$("live").hidden) draw(); $("rear").requestVideoFrameCallback(roadFrame); };
 if ("requestVideoFrameCallback" in HTMLVideoElement.prototype) $("rear").requestVideoFrameCallback(roadFrame);
@@ -24,11 +28,12 @@ function draw() {
   drawnAt = performance.now(); drawn++;
   const road = camera.live("rear") && $("rear"), front = camera.live("front") && $("front");
   g.fillStyle = "#05080d"; g.fillRect(0, 0, overlay.W, overlay.H);
-  if (road) overlay.cover(g, road, road.videoWidth, road.videoHeight, 0, 0, overlay.W, overlay.H);
+  if (road) overlay.cover(g, road, road.videoWidth, road.videoHeight, 0, 0, overlay.W, overlay.H, camera.cams.rear.crop);
   if (front && road) { overlay.cover(cg, front, front.videoWidth, front.videoHeight, 0, 0, 640, 360); overlay.inset(g, cabin, 640, 360); }
   else if (front) overlay.cover(g, front, front.videoWidth, front.videoHeight, 0, 0, overlay.W, overlay.H);
   else if (!road && $("checks").hidden) { g.fillStyle = "rgba(255,255,255,.75)"; g.font = "600 34px system-ui, sans-serif"; g.textAlign = "center"; g.fillText("No camera picture", overlay.W / 2, overlay.H / 2); }
-  const m = imu.reading(), p = gps.reading();
+  // The picture on screen was taken a moment ago, so the meter shows the force at that same moment
+  const seenBy = camera.cams[road ? "rear" : "front"], m = imu.reading(drawnAt - (seenBy.delay ?? 100) + shift), p = gps.reading();
   if (m) { trail.push([m.side, m.forward]); if (trail.length > 24) trail.shift(); } else trail.length = 0;
   overlay.panels(g, { now: new Date(), recording: recorder.active(), seconds: recorder.seconds(), gps: p, imu: m, trail, trip: gps.odo.trip, total: gps.odo.total });
   recorder.tick(p, m);
@@ -39,13 +44,13 @@ function draw() {
 function say(text, ms = 5000) { notice = text; noticeUntil = performance.now() + ms; status(); }
 function status() {
   const t = performance.now();
-  if (t - countedAt > 2000) { $("rate").textContent = `${Math.round(drawn * 1000 / (t - countedAt))} pictures a second, opened in ${(openedIn / 1000).toFixed(1)} s`; drawn = 0; countedAt = t; }
-  const lines = [];
-  for (const w of ["rear", "front"]) { const c = camera.cams[w]; if (c.problem) lines.push(`${camera.NAME[w]} ${c.problem}`); }
+  if (t - countedAt > 2000) { $("rate").textContent = `${Math.round(drawn * 1000 / (t - countedAt))} pictures a second, opened in ${(openedIn / 1000).toFixed(1)} s, camera delay ${Math.round(camera.cams.rear.delay ?? camera.cams.front.delay ?? 0)} ms`; drawn = 0; countedAt = t; }
+  const lines = [], plain = [];
+  for (const w of ["rear", "front"]) { const c = camera.cams[w]; if (c.problem) (c.problem.startsWith("off") ? plain : lines).push(`${camera.NAME[w]} ${c.problem}`); }
   if (micProblem) lines.push(micProblem);
   if (gps.state.error === "denied") lines.push("Location blocked: no speed or coordinates"); else if (!gps.reading()) lines.push(gps.state.error && gps.state.error !== "no signal" ? gps.state.error : "Waiting for GPS");
   if (!imu.reading() && performance.now() - opened > 3000) lines.push(motion === "denied" ? "Motion blocked: no G-meter" : "No motion readings");
-  const out = $("status"), want = [...lines.map(t => ["bad", t]), ...(performance.now() < noticeUntil ? [["", notice]] : [])];
+  const out = $("status"), want = [...lines.map(t => ["bad", t]), ...plain.map(t => ["", t]), ...(performance.now() < noticeUntil ? [["", notice]] : [])];
   const key = JSON.stringify(want); if (out.dataset.key === key) return; out.dataset.key = key;
   out.replaceChildren(...want.map(([c, t]) => Object.assign(document.createElement("div"), { className: c, textContent: t })));
 }
@@ -78,7 +83,7 @@ $("start").onclick = () => {
   session++; $("home").hidden = true; $("live").hidden = false;
   opened = performance.now(); openedIn = 0; free = null; $("record").disabled = false;
   drawing = setInterval(() => { if (performance.now() - drawnAt > 45) draw(); }, 1000 / 30);
-  checking = setInterval(() => { camera.check(); status(); showChecks(); }, 500);
+  checking = setInterval(() => { camera.check(); status(); showChecks(); showLenses(); }, 500);
   openChecks(); fillScreen(); keepAwake(); begin(asked);
 };
 async function begin(asked) {
@@ -122,6 +127,24 @@ $("checkGo").onclick = closeChecks;
 $("checkBack").onclick = closeAll;
 $("checkAgain").onclick = () => { const asked = imu.start(); if (gps.state.error) gps.stop(); for (const c of Object.values(camera.cams)) if (!c.off && !c.stream) c.problem = null; begin(asked); showChecks(); };
 
+// ── Choosing the road camera ──
+let switching = false;
+function showLenses() {
+  const items = lenses.list(camera.oneAtATime()), now = lenses.current(camera.oneAtATime()), off = switching || recorder.active(), key = JSON.stringify([items, now.key, off]);
+  if ($("lenses").dataset.key === key) return; $("lenses").dataset.key = key;
+  $("lenses").hidden = recorder.active();                            // changing lens would leave a hole in the video
+  $("lenses").replaceChildren(...items.map(l => {
+    const b = document.createElement("button"), size = document.createElement("span"); b.textContent = l.name; size.textContent = l.size; b.append(size);
+    b.className = l.missing ? "missing" : ""; b.disabled = off; b.setAttribute("aria-pressed", String(l.key === now.key)); b.dataset.lens = l.key;
+    b.onclick = async () => {
+      if (l.missing) return say("This phone doesn't let web apps use its wide camera", 7000);
+      if (switching || recorder.active() || l.key === now.key) return; switching = true; showLenses();
+      try { const ok = await camera.choose(l.key); if (!ok) say(`${l.name} (${l.size}) didn't open here, so this is 1x`, 7000); } finally { switching = false; showLenses(); }
+    };
+    return b;
+  }));
+}
+
 // ── Recording ──
 async function room() { try { const e = await navigator.storage.estimate(); return e.quota - e.usage; } catch (_) { return Infinity; } }
 async function stopRecording(why) {
@@ -133,14 +156,14 @@ async function stopRecording(why) {
 }
 $("record").onclick = async () => {
   if (recorder.active()) return stopRecording();
-  if (busy) return; busy = true; $("record").disabled = true; $("menu").hidden = true;
+  if (busy || switching) return; busy = true; $("record").disabled = true; $("menu").hidden = true;
   try {
     await recorder.start(view, mic, why => stopRecording(why));
     unsaved = true; $("record").classList.add("on"); $("record").setAttribute("aria-label", "Stop recording"); $("closeCams").disabled = $("runChecks").disabled = true;
     const minutes = Math.floor(free / 40e6);                         // about 40 MB a minute
     if (free != null && minutes < 60) say(`Space for about ${minutes} minutes`, 10000);
   } catch (e) { console.error(e); say("Recording could not start: " + (e.message || e.name || "unknown error"), 10000); }
-  busy = false; $("record").disabled = false;
+  busy = false; $("record").disabled = false; showLenses();
 };
 
 // ── Saving: always its own tap ──
@@ -155,29 +178,37 @@ async function save(file) {
   download(file); return true;
 }
 const button = (text, fn, cls = "") => { const b = Object.assign(document.createElement("button"), { textContent: text, className: cls }); b.onclick = () => fn(b); return b; };
+// Videos made ready for saving, kept so going back to this screen doesn't redo the work
+const made = new Map();
+const prepare = i => { if (!made.has(i.id)) { const p = recorder.files(i); p.catch(() => made.delete(i.id)); made.set(i.id, p); } return made.get(i.id); };
+let listing = 0;
 async function showList() {
+  const mine = ++listing;
   let items = [];
   try { items = await recorder.list(); } catch (e) { console.error(e); $("homeNote").textContent = "This browser is blocking on-device storage, so recordings can't be kept. Turn off private browsing."; }
   unsaved = items.some(i => !i.saved);
   const box = $("list");
   if (!items.length) { box.replaceChildren(Object.assign(document.createElement("p"), { textContent: "None yet." })); return; }
-  const rows = [];
+  const rows = [], waiting = [];
   for (const i of items) {
-    const f = await recorder.files(i);                               // ready before the tap, which iPhone's share sheet needs
+    let f = null;                                                    // ready before the tap, which iPhone's share sheet needs
     const row = document.createElement("div"), when = new Date(i.id), state = document.createElement("small"); row.className = "item";
     const about = `${overlay.duration(i.seconds)}, ${(i.bytes / 1e6).toFixed(0)} MB${i.sound ? "" : ", no sound"}`;
-    const text = () => { state.textContent = about + (i.saved ? ". Video saved. Check that it plays, then delete this copy." : i.recovered ? ". Recovered after Track Cam closed unexpectedly. Not saved yet." : ". Not saved yet."); };
+    const text = () => { state.textContent = about + (i.saved ? (APPLE ? ". Video saved." : ". Video saved: look in your gallery, in the Download album.") + " Check that it plays, then delete this copy." : i.recovered ? ". Recovered after Track Cam closed unexpectedly. Not saved yet." : ". Not saved yet."); };
     text();
     const name = document.createElement("b"); name.textContent = when.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
     const actions = document.createElement("div");
     let armed = false;
-    actions.append(
-      button("Save video", async () => { if (await save(f.video)) { await recorder.markSaved(i); text(); unsaved = items.some(x => !x.saved); } }, "save"),
-      button("Save CSV", () => save(f.csv)),
-      button("Delete", async b => { if (!armed) { armed = true; b.textContent = "Tap again to delete"; setTimeout(() => { armed = false; b.textContent = "Delete"; }, 4000); return; } await recorder.remove(i); await showList(); }));
+    const video = button("Getting ready", async () => { if (await save(f.video)) { await recorder.markSaved(i); text(); unsaved = items.some(x => !x.saved); } }, "save"), csv = button("Save CSV", () => save(f.csv));
+    video.disabled = csv.disabled = true;
+    waiting.push(async () => { try { f = await prepare(i); video.textContent = "Save video"; video.disabled = csv.disabled = false; } catch (e) { console.error(e); video.textContent = "Could not be read"; } });
+    actions.append(video, csv,
+      button("Delete", async b => { if (!armed) { armed = true; b.textContent = "Tap again to delete"; setTimeout(() => { armed = false; b.textContent = "Delete"; }, 4000); return; } await recorder.remove(i); made.delete(i.id); await showList(); }));
     row.append(name, state, actions); rows.push(row);
   }
+  if (mine !== listing) return;
   box.replaceChildren(...rows);
+  for (const ready of waiting) { if (mine !== listing) return; await ready(); }
 }
 
 // ── Menu and page events ──
@@ -185,6 +216,9 @@ $("menuButton").onclick = () => { const m = $("menu"); m.hidden = !m.hidden; $("
 const pick = fn => () => { $("menu").hidden = true; $("menuButton").setAttribute("aria-expanded", "false"); fn(); };
 $("runChecks").onclick = pick(() => { checkedAt = performance.now(); room().then(f => { free = f; }); openChecks(); });
 $("recalibrate").onclick = pick(() => { imu.recalibrate(); trail.length = 0; say("G-meter reset. It relearns forward as you speed up and brake", 8000); });
+imu.onRecalibrated(text => say(text, 8000));
+const timing = by => { shift = Math.max(-300, Math.min(300, shift + by)); settings.set("timing", shift); $("timing").textContent = `G-meter timing ${shift < 0 ? "+" : ""}${-shift || 0} ms`; };
+timing(0); $("earlier").onclick = () => timing(25); $("later").onclick = () => timing(-25);
 $("resetTrip").onclick = pick(gps.resetTrip);
 $("closeCams").onclick = pick(closeAll);
 document.addEventListener("visibilitychange", () => {
@@ -203,8 +237,10 @@ let updating = false;
 if ("serviceWorker" in navigator) {
   const had = !!navigator.serviceWorker.controller;
   // A new version arrived while only the start screen is open: use it now, not at the next opening
-  navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !$("home").hidden && !updating && performance.now() < 15000) { updating = true; location.reload(); } });
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && $("live").hidden && !updating && performance.now() < 15000) { updating = true; location.reload(); } });
   navigator.serviceWorker.register("./sw.js").catch(console.error);
 }
 
-overlay.ready(); showList();
+overlay.ready();
+const enter = () => { $("lock").hidden = true; $("home").hidden = false; showList(); };
+if (pinLock.unlocked()) enter(); else { $("lock").hidden = false; pinLock.ask($("lockForm"), $("pin"), $("lockNote"), enter); }

@@ -1,5 +1,6 @@
 // Turns the canvas and the microphone into one video, with a CSV row for every second
 import * as store from "./store.js";
+import { ordinary } from "./mp4.js";
 
 const TYPES = {
   sound: ["video/mp4;codecs=avc1.42E01F,mp4a.40.2", "video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1,mp4a", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"],
@@ -82,7 +83,9 @@ export async function list() {
 export async function files(info) {
   const ext = /mp4/.test(info.type) ? "mp4" : "webm";
   const [parts, rows] = [await store.chunks(info.id), await store.rows(info.id)];
-  return { video: new File(parts, `${info.name}.${ext}`, { type: info.type }), csv: new File([HEADER + "\n" + rows.join("\n") + "\n"], info.name + ".csv", { type: "text/csv" }) };
+  let video = new Blob(parts, { type: info.type });
+  if (ext === "mp4") try { video = await ordinary(video, new Date(info.id)) || video; } catch (e) { console.error(e); }      // the browser's own file still plays
+  return { video: new File([video], `${info.name}.${ext}`, { type: info.type }), csv: new File([HEADER + "\n" + rows.join("\n") + "\n"], info.name + ".csv", { type: "text/csv" }) };
 }
 export const markSaved = info => { info.saved = true; return store.put(info); };
 export const remove = info => store.remove(info.id);

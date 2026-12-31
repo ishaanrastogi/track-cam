@@ -20,6 +20,15 @@ p { margin: 0 0 18px; color: var(--dim); max-width: 42ch; }
 .item div { display: flex; flex-wrap: wrap; gap: 8px; }
 .item .save { background: var(--cyan); border-color: var(--cyan); color: #04202b; }
 
+footer { flex: 1 1 100%; border-top: 1px solid var(--line); padding-top: 16px; color: var(--dim); font-size: 15px; }
+a { color: var(--cyan); }
+
+#lock { min-height: 100%; display: grid; place-items: center; padding: 20px; }
+#lockForm { text-align: center; } #lockForm label { display: block; color: var(--dim); margin-bottom: 10px; }
+#pin { width: 200px; height: 60px; text-align: center; font: 700 30px system-ui, sans-serif; letter-spacing: .4em; padding-left: .4em; border-radius: 12px; border: 1px solid #55637a; background: #111826; color: var(--text); -webkit-text-security: disc; }
+#pin:focus { outline: 3px solid var(--cyan); outline-offset: 1px; }
+#lockNote { color: #ff9aa6; margin: 12px auto 0; min-height: 1.5em; }
+
 #live { position: fixed; inset: 0; background: #000; overflow: hidden; }
 /* Only the canvas is looked at. The camera videos stay tiny underneath so the phone does not also paint them full screen. */
 #live video { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; }
@@ -33,7 +42,12 @@ p { margin: 0 0 18px; color: var(--dim); max-width: 42ch; }
 #record { width: 68px; height: 68px; min-height: 0; padding: 0; border-radius: 50%; border: 4px solid #fff; display: grid; place-items: center; }
 #record span { width: 46px; height: 46px; border-radius: 50%; background: var(--red); }
 #record.on span { width: 26px; height: 26px; border-radius: 5px; }
-#menu { position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: 96px; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: #111826; border: 1px solid var(--line); border-radius: 12px; }
+#lenses { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+#lenses button { min-height: 46px; padding: 4px 12px; font-size: 14px; line-height: 1.25; } #lenses button span { display: block; font-weight: 500; font-size: 13px; color: var(--dim); }
+#lenses button[aria-pressed=true] { border-color: var(--cyan); background: #0d3140; } #lenses button.missing { opacity: .5; }
+#menu small, #menu .step { grid-column: 1 / -1; }
+.step { display: flex; align-items: center; gap: 8px; justify-content: space-between; font-size: 14px; text-align: center; } .step button { min-width: 48px; padding: 0; font-size: 22px; }
+#menu { overflow: auto; max-height: calc(100% - 28px); position: absolute; right: max(14px, env(safe-area-inset-right)); bottom: 14px; margin-right: 176px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px; background: #111826; border: 1px solid var(--line); border-radius: 12px; }
 #turn { display: none; position: absolute; left: 0; right: 0; top: 18%; text-align: center; font-size: 22px; font-weight: 600; }
 #checks { position: absolute; inset: 0; margin: auto; width: min(700px, 100% - 24px); height: fit-content; max-height: 100%; overflow: auto; padding: 14px 18px; border-radius: 14px; background: rgba(11, 15, 22, .94); }
 #turn:has(~ #checks:not([hidden])) { visibility: hidden; }
@@ -52,4 +66,4 @@ p { margin: 0 0 18px; color: var(--dim); max-width: 42ch; }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
 .buttons .main { font-size: 17px; min-height: 48px; padding: 10px 22px; }
 @media (orientation: portrait) { #checkList { grid-template-columns: 1fr; } }
-@media (orientation: portrait) { #turn { display: block; } #side { max-width: 90%; } }
+@media (orientation: portrait) { #menu { margin-right: 0; bottom: 160px; max-height: calc(100% - 180px); } #turn { display: block; } #side { max-width: 90%; } }
