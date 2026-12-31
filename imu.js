@@ -1,6 +1,7 @@
 // Motion sensors to forward and sideways g, whatever angle the phone is mounted at.
 // Readings are kept with their time, so the meter can show what the car did at the moment a picture was taken.
 import { settings } from "./settings.js";
+import { onTurn } from "./sync.js";
 
 const G = 9.80665;
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -31,6 +32,7 @@ export const learned = () => samples >= ENOUGH || (samples >= FEW && agree());
 function forget() { sum = [0, 0, 0]; samples = 0; recent = []; since = [0, 0, 0]; sinceN = 0; bias = [0, 0, 0]; rest = null; }
 
 function onMotion(e) {
+  onTurn(e);
   const r = e.accelerationIncludingGravity, l = e.acceleration;
   if (!r || r.x == null) return;
   const now = performance.now(), t = Math.abs(now - e.timeStamp) < 1000 ? e.timeStamp : now, dt = last ? Math.max(0, Math.min(0.2, (t - last) / 1000)) : 1 / 60; last = t;

@@ -2,7 +2,7 @@
 
 Phone web app that records the road and cabin cameras into one 1280x720 video, with GPS coordinates and a live G-force meter.
 Plain JavaScript modules, no build step, no server, no API keys. Pushing to `main` publishes to https://track-cam.pages.dev.
-Change `VERSION` in `sw.js` with every release, or phones that have opened the app keep the old files.
+Run `node release.mjs <version>` before every release, or phones that have opened the app keep the old files.
 
 | File | What it does |
 | --- | --- |
@@ -15,7 +15,8 @@ Change `VERSION` in `sw.js` with every release, or phones that have opened the a
 | `gps.js` | Position, speed, distance |
 | `recorder.js` | Video and CSV recording, recovery |
 | `mp4.js` | Turns the browser's fragmented MP4 into an ordinary one that galleries and editors accept |
-| `lock.js` | The PIN screen. The page and its code are public, so this keeps people out of the app, not out of the code |
+| `lock.js` | The PIN screen. The page and its code are public, so this is asked once per device and keeps people out of the app, not out of the code |
+| `sync.js` | Measures each camera's delay against the gyroscope, and pairs road picture, cabin picture and G-meter of the same moment |
 | `store.js` | On-device storage (IndexedDB), written every second |
 | `test/` | Checks what a phone's browser can do |
 

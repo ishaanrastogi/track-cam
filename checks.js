@@ -2,6 +2,7 @@
 import * as camera from "./camera.js";
 import * as gps from "./gps.js";
 import * as imu from "./imu.js";
+import * as sync from "./sync.js";
 
 const SETTINGS = "Allow it in this site's settings, then tap Check again";
 const row = (name, state, text) => ({ name, state, text });      // state: wait, ok, warn, bad or off
@@ -29,10 +30,16 @@ function motion(answer, waited) {
   if (answer === "denied") return row("Motion sensors", "bad", "Blocked. " + SETTINGS);
   return waited > 4000 ? row("Motion sensors", "bad", "No readings from this phone") : row("Motion sensors", "wait", "Waiting for readings");
 }
+function inStep(waited) {
+  const on = ["rear", "front"].filter(w => camera.live(w)), left = on.filter(w => !sync.measured(w));
+  if (!on.length || !imu.health()) return row("Sync", "off", "Needs a camera and the motion sensors");
+  if (!left.length) return row("Sync", "ok", "Measured on this phone");
+  return row("Sync", waited > 3000 ? "warn" : "wait", "Hold the phone and turn it left and right, about once a second, until this turns green");
+}
 // s: { waited, motion, mic: MediaStream | null, micProblem, free }
 export function run(s) {
   return [
-    cam("rear", s.waited), cam("front", s.waited), place(s.waited), motion(s.motion, s.waited),
+    cam("rear", s.waited), cam("front", s.waited), place(s.waited), motion(s.motion, s.waited), inStep(s.waited),
     s.mic ? row("Microphone", "ok", "Ready") : s.micProblem ? row("Microphone", "bad", /blocked/.test(s.micProblem) ? "Blocked. " + SETTINGS : s.micProblem.replace("Microphone ", "").replace(/^./, x => x.toUpperCase())) : row("Microphone", "wait", s.waited > 5000 ? "Waiting. If the phone is asking, tap Allow" : "Opening"),
     s.free == null ? (s.waited > 5000 ? row("Storage", "warn", "Could not check the free space") : row("Storage", "wait", "Checking")) : row("Storage", s.free < 400e6 ? "bad" : s.free < 1.2e9 ? "warn" : "ok", s.free === Infinity ? "Ready" : `Space for about ${s.free > 7.2e9 ? Math.floor(s.free / 2.4e9) + " hours" : Math.floor(s.free / 40e6) + " minutes"}`),
   ];

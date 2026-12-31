@@ -7,44 +7,56 @@ import * as pinLock from "./lock.js";
 import * as overlay from "./overlay.js";
 import * as recorder from "./recorder.js";
 import { settings } from "./settings.js";
+import * as sync from "./sync.js";
 
 const $ = id => document.getElementById(id);
 const view = $("view"), g = view.getContext("2d", { alpha: false });
-const cabin = Object.assign(document.createElement("canvas"), { width: 640, height: 360 }), cg = cabin.getContext("2d", { alpha: false });
 const trail = [];
 let mic = null, micProblem = null, motion = "", drawing = null, checking = null, lock = null, notice = "", noticeUntil = 0, opened = 0, unsaved = false, busy = false;
 let session = 0, checkedAt = 0, free = null, closing = null;
 
 const APPLE = lenses.APPLE;
-camera.attach("rear", $("rear")); camera.attach("front", $("front"));
+for (const w of ["rear", "front"]) camera.attach(w, $(w), meta => picture(w, meta));
 
+const has = "requestVideoFrameCallback" in HTMLVideoElement.prototype;
 // ── The picture: this canvas is both what you see and what is recorded ──
-// A new road picture draws at once, so motion stays even. The timer covers phones without that signal and a stopped camera.
 let shift = settings.get("timing", 0);         // the user's own fine-tuning of the meter, in ms
 let drawnAt = 0, drawn = 0, countedAt = 0, openedIn = 0;
-const roadFrame = () => { if (!$("live").hidden) draw(); $("rear").requestVideoFrameCallback(roadFrame); };
-if ("requestVideoFrameCallback" in HTMLVideoElement.prototype) $("rear").requestVideoFrameCallback(roadFrame);
-function draw() {
+const paint = which => (g, w, h) => { const v = $(which); overlay.cover(g, v, v.videoWidth, v.videoHeight, 0, 0, w, h, which === "rear" ? camera.cams.rear.crop : 1); };
+function picture(which, meta) { if ($("live").hidden || !$(which).videoWidth) return; sync.add(which, $(which), meta, paint(which)); draw(); }
+let gaps = [];                                 // how far apart in time the road and cabin pictures drawn together were (ms)
+// Draws when a road and a cabin picture of the same moment are ready. `again` repeats the last picture, for a stopped camera.
+function draw(again) {
+  const road = camera.live("rear"), front = camera.live("front"), any = road || front;
+  const fresh = any ? sync.next(road ? "rear" : "front", road && front ? "front" : null) : null;
+  if (!fresh && !again) return;
+  const p1 = any ? sync.current() : null;
   drawnAt = performance.now(); drawn++;
-  const road = camera.live("rear") && $("rear"), front = camera.live("front") && $("front");
-  g.fillStyle = "#05080d"; g.fillRect(0, 0, overlay.W, overlay.H);
-  if (road) overlay.cover(g, road, road.videoWidth, road.videoHeight, 0, 0, overlay.W, overlay.H, camera.cams.rear.crop);
-  if (front && road) { overlay.cover(cg, front, front.videoWidth, front.videoHeight, 0, 0, 640, 360); overlay.inset(g, cabin, 640, 360); }
-  else if (front) overlay.cover(g, front, front.videoWidth, front.videoHeight, 0, 0, overlay.W, overlay.H);
-  else if (!road && $("checks").hidden) { g.fillStyle = "rgba(255,255,255,.75)"; g.font = "600 34px system-ui, sans-serif"; g.textAlign = "center"; g.fillText("No camera picture", overlay.W / 2, overlay.H / 2); }
-  // The picture on screen was taken a moment ago, so the meter shows the force at that same moment
-  const seenBy = camera.cams[road ? "rear" : "front"], m = imu.reading(drawnAt - (seenBy.delay ?? 100) + shift), p = gps.reading();
+  if (p1) g.drawImage(p1.picture, 0, 0, overlay.W, overlay.H); else { g.fillStyle = "#05080d"; g.fillRect(0, 0, overlay.W, overlay.H); }
+  if (p1 && p1.main === "rear" && front && p1.mate) overlay.inset(g, p1.mate, 640, 360);
+  if (!any && $("checks").hidden) { g.fillStyle = "rgba(255,255,255,.75)"; g.font = "600 34px system-ui, sans-serif"; g.textAlign = "center"; g.fillText("No camera picture", overlay.W / 2, overlay.H / 2); }
+  if (fresh && fresh.apart != null) { gaps.push(Math.abs(fresh.apart)); if (gaps.length > 90) gaps.shift(); }
+  // The picture was taken a moment ago, so the meter shows the force at that same moment
+  const m = imu.reading((fresh ? fresh.at : drawnAt - (p1 ? p1.late : 0)) + shift), p = gps.reading();
   if (m) { trail.push([m.side, m.forward]); if (trail.length > 24) trail.shift(); } else trail.length = 0;
   overlay.panels(g, { now: new Date(), recording: recorder.active(), seconds: recorder.seconds(), gps: p, imu: m, trail, trip: gps.odo.trip, total: gps.odo.total });
   recorder.tick(p, m);
-  if ((road || front) && !openedIn) { openedIn = performance.now() - opened; }
+  if (any && !openedIn) { openedIn = performance.now() - opened; }
 }
+
+// ── Sync: what was measured on this phone ──
+function syncText() {
+  const on = ["rear", "front"].filter(w => camera.live(w)), left = on.filter(w => !sync.measured(w));
+  if (left.length) return `Sync not measured yet: ${left.map(w => camera.NAME[w].toLowerCase()).join(" and ")}. Tap Run checks`;
+  return !on.length ? "" : "Sync measured on this phone" + (on.length > 1 && gaps.length ? `, cameras ${Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length)} ms apart` : "");
+}
+sync.onMeasured(w => say(`${camera.NAME[w]} is now matched to the G-meter`, 6000));
 
 // ── Status: only what is wrong, plus short confirmations ──
 function say(text, ms = 5000) { notice = text; noticeUntil = performance.now() + ms; status(); }
 function status() {
   const t = performance.now();
-  if (t - countedAt > 2000) { $("rate").textContent = `${Math.round(drawn * 1000 / (t - countedAt))} pictures a second, opened in ${(openedIn / 1000).toFixed(1)} s, camera delay ${Math.round(camera.cams.rear.delay ?? camera.cams.front.delay ?? 0)} ms (already corrected)`; drawn = 0; countedAt = t; }
+  if (t - countedAt > 2000) { $("rate").textContent = `${Math.round(drawn * 1000 / (t - countedAt))} pictures a second, opened in ${(openedIn / 1000).toFixed(1)} s`; drawn = 0; countedAt = t; $("syncState").textContent = syncText(); }
   const lines = [], plain = [];
   for (const w of ["rear", "front"]) { const c = camera.cams[w]; if (c.problem) (c.problem.startsWith("off") ? plain : lines).push(`${camera.NAME[w]} ${c.problem}`); }
   if (micProblem) lines.push(micProblem);
@@ -82,8 +94,12 @@ $("start").onclick = () => {
   if (!navigator.mediaDevices || !recorder.supported()) { $("homeNote").textContent = "This browser can't record. Open Track Cam in Chrome on Android or Safari on iPhone."; return; }
   session++; $("home").hidden = true; $("live").hidden = false;
   opened = performance.now(); openedIn = 0; free = null; $("record").disabled = false;
-  drawing = setInterval(() => { if (performance.now() - drawnAt > 45) draw(); }, 1000 / 30);
-  checking = setInterval(() => { camera.check(); status(); showChecks(); showLenses(); }, 500);
+  sync.clear(); gaps = [];
+  drawing = setInterval(() => {
+    if (!has) for (const w of ["rear", "front"]) if (camera.live(w)) sync.add(w, $(w), null, paint(w));
+    draw(performance.now() - drawnAt > 120);
+  }, 1000 / 30);
+  checking = setInterval(() => { camera.check(); sync.work(); status(); showChecks(); showLenses(); }, 500);
   openChecks(); fillScreen(); keepAwake(); begin(asked);
 };
 async function begin(asked) {
@@ -153,7 +169,7 @@ async function room() { try { const e = await navigator.storage.estimate(); retu
 async function stopRecording(why) {
   if (busy || !recorder.active()) return; busy = true; $("record").disabled = true;
   await recorder.stop();
-  $("record").classList.remove("on"); $("record").setAttribute("aria-label", "Start recording"); $("closeCams").disabled = $("runChecks").disabled = false;
+  $("record").classList.remove("on"); $("record").setAttribute("aria-label", "Start recording"); $("closeCams").disabled = $("runChecks").disabled = false; sync.pause(false);
   busy = false; await closeAll();
   $("homeNote").textContent = why ? why + ". Everything recorded until then is below." : "";
 }
@@ -161,11 +177,11 @@ $("record").onclick = async () => {
   if (recorder.active()) return stopRecording();
   if (busy || switching) return; busy = true; $("record").disabled = true; $("menu").hidden = true;
   try {
-    await recorder.start(view, mic, why => stopRecording(why));
+    sync.pause(true); await recorder.start(view, mic, why => stopRecording(why));
     unsaved = true; $("record").classList.add("on"); $("record").setAttribute("aria-label", "Stop recording"); $("closeCams").disabled = $("runChecks").disabled = true;
     const minutes = Math.floor(free / 40e6);                         // about 40 MB a minute
     if (free != null && minutes < 60) say(`Space for about ${minutes} minutes`, 10000);
-  } catch (e) { console.error(e); say("Recording could not start: " + (e.message || e.name || "unknown error"), 10000); }
+  } catch (e) { console.error(e); sync.pause(false); say("Recording could not start: " + (e.message || e.name || "unknown error"), 10000); }
   busy = false; $("record").disabled = false; showLenses();
 };
 

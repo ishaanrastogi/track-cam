@@ -1,23 +1,20 @@
 import * as lenses from "./lenses.js";
+import * as sync from "./sync.js";
 
 // Both cameras. A camera counts as working only while new pictures arrive, so a frozen one is never drawn as live.
 const FACING = { rear: "environment", front: "user" }, SIZE = { rear: [1280, 720], front: [640, 360] };
 export const NAME = { rear: "Road camera", front: "Cabin camera" };
 const FROZEN = 2000, TRIES = 5;
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const make = () => ({ video: null, stream: null, frameAt: 0, problem: null, tries: 0, retryAt: 0, busy: false, off: true, crop: 1, delay: null, frames: 0, fps: null, countAt: 0, turn: 0 });
+const make = () => ({ video: null, stream: null, frameAt: 0, problem: null, tries: 0, retryAt: 0, busy: false, off: true, crop: 1, frames: 0, fps: null, countAt: 0, turn: 0 });
 let single = lenses.APPLE, run = 0;           // an iPhone stops the first camera when a web page opens the second
 export const cams = { rear: make(), front: make() };
 const small = Object.assign(document.createElement("canvas"), { width: 64, height: 36 }).getContext("2d", { willReadFrequently: true });
 
-export function attach(which, video) {
+export function attach(which, video, onPicture) {
   const c = cams[which]; c.video = video;
-  if (video.requestVideoFrameCallback) { const f = (_, m) => { c.frameAt = performance.now(); c.frames++; c.delay = age(m); video.requestVideoFrameCallback(f); }; video.requestVideoFrameCallback(f); }
+  if (video.requestVideoFrameCallback) { const f = (_, m) => { c.frameAt = performance.now(); c.frames++; if (c.stream) onPicture(m); video.requestVideoFrameCallback(f); }; video.requestVideoFrameCallback(f); }
 }
-// How long ago the camera took this picture (ms). Some phones stamp a picture when it reaches the browser instead of when it was
-// taken. No phone delivers one within 45 ms, so a stamp that young is of that kind and gets the usual delay added.
-const USUAL = 70;
-function age(m) { const d = m && m.captureTime != null ? performance.now() - m.captureTime : null; return d == null || d < 0 || d > 500 ? USUAL + 30 : d < 45 ? d + USUAL : d; }
 const WHY = { NotAllowedError: "blocked", NotFoundError: "not found", NotReadableError: "in use by another app", AbortError: "in use by another app", WrongCamera: "not available", Timeout: "did not answer" };
 
 // Once access is allowed a camera answers in a second or two. A longer wait only makes sense while the phone is asking you.
@@ -46,13 +43,15 @@ export async function open(which, timeout) {
     if (c.turn !== mine) { s.getTracks().forEach(t => t.stop()); return false; }          // closed while the phone was opening it
     if (which === "rear") await zoomTo(s.getVideoTracks()[0]);
     if (c.turn !== mine) { s.getTracks().forEach(t => t.stop()); return false; }
-    c.stream = s; c.seen = null; c.openedAt = performance.now(); c.frameAt = c.countAt = performance.now(); c.frames = 0; c.fps = null; c.problem = null;
+    sync.lens(which, which === "rear" ? lensKey() : "main"); c.stream = s; c.seen = null; c.openedAt = performance.now(); c.frameAt = c.countAt = performance.now(); c.frames = 0; c.fps = null; c.problem = null;
     s.getVideoTracks()[0].addEventListener("ended", () => { if (c.stream === s) fail(which, "stopped"); });
     c.video.srcObject = s; c.video.play().catch(() => {});
     return true;
   } catch (e) { if (c.turn !== mine) return false; fail(which, WHY[e.name] || "failed"); if (["NotAllowedError", "NotFoundError", "WrongCamera"].includes(e.name)) c.tries = TRIES; return false; }
   finally { if (c.turn === mine) c.busy = false; }
 }
+// Each lens can have its own delay; 1x and 2x are the same lens
+const lensKey = () => { const l = lenses.current(single); return l.device ? l.key : l.zoom < 1 ? "wide" : "main"; };
 // 1x and 2x share one lens. The phone zooms by itself where it can; otherwise the middle of the picture is enlarged.
 async function zoomTo(track) {
   const c = cams.rear, want = lenses.current(single).zoom || 1, z = lenses.zoomRange(track); c.crop = want > 1 ? want : 1;
@@ -87,7 +86,7 @@ export async function choose(key) {
   if (!l || l.missing) return false;
   lenses.choose(key);
   const track = cams.rear.stream && cams.rear.stream.getVideoTracks()[0];
-  if (track && before.key !== "front" && key !== "front" && !l.device && !before.device) { if (await zoomTo(track)) return true; }
+  if (track && before.key !== "front" && key !== "front" && !l.device && !before.device) { if (await zoomTo(track)) { sync.lens("rear", lensKey()); return true; } }
   else {
     const which = key === "front" ? "front" : "rear", again = single && !lenses.APPLE && before.device && !l.device;
     if (again) single = false;                                      // another lens may have cost the cabin camera: try both again
