@@ -49,8 +49,8 @@ function draw(again) {
 // ── Sync: what was measured on this phone ──
 function syncText() {
   const on = ["rear", "front"].filter(w => camera.live(w)), left = on.filter(w => !sync.measured(w));
-  if (left.length) return `Sync not measured yet: ${left.map(w => camera.NAME[w].toLowerCase()).join(" and ")}. Tap Run checks`;
-  return !on.length ? "" : "Sync measured on this phone" + (on.length > 1 && gaps.length ? `, cameras ${Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length)} ms apart` : "");
+  if (left.length) return (left.length < on.length ? `${camera.NAME[left[0]]} not measured yet` : "Not measured yet") + ". Tap Run checks";
+  return !on.length ? "" : "Measured on this phone" + (on.length > 1 && gaps.length ? `, cameras ${Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length)} ms apart` : "");
 }
 sync.onMeasured(w => say(`${camera.NAME[w]} is now matched to the G-meter`, 6000));
 
@@ -233,12 +233,14 @@ async function showList() {
 }
 
 // ── Menu and page events ──
+const closeMenu = () => { $("menu").hidden = true; $("menuButton").setAttribute("aria-expanded", "false"); };
+$("menuClose").onclick = () => { closeMenu(); $("menuButton").focus(); };
 $("menuButton").onclick = () => { const m = $("menu"); m.hidden = !m.hidden; $("menuButton").setAttribute("aria-expanded", String(!m.hidden)); };
-const pick = fn => () => { $("menu").hidden = true; $("menuButton").setAttribute("aria-expanded", "false"); fn(); };
+const pick = fn => () => { closeMenu(); fn(); };
 $("runChecks").onclick = pick(() => { checkedAt = performance.now(); room().then(f => { free = f; }); openChecks(); });
 $("recalibrate").onclick = pick(() => { imu.recalibrate(); trail.length = 0; say("G-meter reset. It relearns forward as you speed up and brake", 8000); });
 imu.onRecalibrated(text => say(text, 8000));
-const timing = by => { shift = Math.max(-300, Math.min(300, shift + by)); settings.set("timing", shift); $("timing").textContent = `G-meter timing ${shift < 0 ? "+" : ""}${-shift || 0} ms`; };
+const timing = by => { shift = Math.max(-300, Math.min(300, shift + by)); settings.set("timing", shift); $("timing").textContent = `${shift < 0 ? "+" : shift > 0 ? "−" : ""}${Math.abs(shift)} ms`; };
 timing(0); $("earlier").onclick = () => timing(25); $("later").onclick = () => timing(-25);
 $("resetTrip").onclick = pick(gps.resetTrip);
 $("closeCams").onclick = pick(closeAll);
