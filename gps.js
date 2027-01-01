@@ -21,14 +21,17 @@ const number = v => v != null && !isNaN(v) ? v : null;
 function onPosition(p) {
   const c = p.coords, now = { lat: c.latitude, lon: c.longitude, acc: c.accuracy, at: p.timestamp || Date.now() };
   if (Date.now() - now.at > 10000) return;                         // the phone handed over an old position
-  let speed = number(c.speed), heading = number(c.heading), change = null;
+  let speed = number(c.speed), heading = number(c.heading), change = null, turn = null;
   const dt = prev ? (now.at - prev.at) / 1000 : 0;
   if (prev && dt > 0) {
     const d = metres(prev, now);
     if (dt < 10) { if (speed == null) speed = d / dt; if (heading == null && d > 4) heading = bearing(prev, now); }
-    if (speed != null && prev.speed != null && dt > 0.5 && dt < 3 && now.acc <= 30) change = (speed - prev.speed) / dt;
+    if (speed != null && prev.speed != null && dt > 0.5 && dt < 3 && now.acc <= 30) {
+      change = (speed - prev.speed) / dt;
+      if (speed > 4 && heading != null && prev.heading != null) turn = ((heading - prev.heading + 540) % 360 - 180) * Math.PI / 180 / dt;
+    }
   }
-  teach(change, now.acc <= 30 ? speed : null);
+  teach(change, now.acc <= 30 ? speed : null, turn);
   if (now.acc <= 30) {
     if (anchor) {
       const d = metres(anchor, now), s = (now.at - anchor.at) / 1000;
