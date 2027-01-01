@@ -242,6 +242,8 @@ $("recalibrate").onclick = pick(() => { imu.recalibrate(); trail.length = 0; say
 imu.onRecalibrated(text => say(text, 8000));
 const timing = by => { shift = Math.max(-300, Math.min(300, shift + by)); settings.set("timing", shift); $("timing").textContent = `${shift < 0 ? "+" : shift > 0 ? "−" : ""}${Math.abs(shift)} ms`; };
 timing(0); $("earlier").onclick = () => timing(25); $("later").onclick = () => timing(-25);
+// Leaving the page would pause the picture in the middle of a recording
+$("menu").addEventListener("click", e => { if (e.target.closest("a") && recorder.active()) { e.preventDefault(); say("Links open once you stop recording", 5000); } });
 $("resetTrip").onclick = pick(gps.resetTrip);
 $("closeCams").onclick = pick(closeAll);
 document.addEventListener("visibilitychange", () => {
