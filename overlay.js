@@ -69,7 +69,8 @@ export function panels(g, d) {
   });
   g.drawImage(bottom.c, x - 1, y - 1);
   if (!d.imu) return;
-  const put = (side, fwd, r) => { const k = Math.min(1, 0.8 / (Math.hypot(side, fwd) || 1)) * R / 0.8; g.drawImage(dot.c, cx + side * k - r, cy - fwd * k - r, r * 2, r * 2); };
+  // The dot shows the force felt in the seat: back when speeding up, forward when braking, right in a left turn
+  const put = (side, fwd, r) => { const k = Math.min(1, 0.8 / (Math.hypot(side, fwd) || 1)) * R / 0.8; g.drawImage(dot.c, cx - side * k - r, cy + fwd * k - r, r * 2, r * 2); };
   d.trail.forEach(([s, f], i) => { g.globalAlpha = i / d.trail.length * .45; put(s, f, 3 + i / 9); });
   g.globalAlpha = 1; put(d.imu.side, d.imu.forward, 9);
 }
